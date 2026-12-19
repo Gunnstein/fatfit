@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fatfit"
+description = "Statistical analysis of fatigue test data and endurance (S-N) curves"
+readme = "README.rst"
+license = "ISC"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Gunnstein T. Frøseth", email = "gunnstein@mailbox.org"},
+]
+classifiers = [
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy>=1.15",
+    "fatpack",
+]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.urls]
+repository = "https://github.com/gunnstein/fatfit"
+
+[tool.setuptools]
+packages = ["fatfit"]
+
+[tool.setuptools.dynamic]
+version = {attr = "fatfit.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["fatfit", "tests"]
+addopts = "--doctest-modules"
