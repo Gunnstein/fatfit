@@ -1,3 +1,7 @@
+.. image:: https://raw.githubusercontent.com/gunnstein/fatfit/main/docs/logo/fatfit_logo.svg
+   :alt: fatfit
+   :width: 260
+
 ======
 fatfit
 ======
@@ -91,9 +95,8 @@ contain more than one level::
 
 If only one of ``R`` and ``Sm`` is given, the other is derived from it.
 A data set counts as a single level if all specimens share either the
-same R or the same Sm.
+same R or the same Sm. To fit each stress ratio separately::
 
-    # Fit each stress ratio separately
     fits = {R: fatfit.fit_endurance_curve(d)
             for R, d in data.split_by("R").items()}
 
@@ -150,6 +153,30 @@ with N on the horizontal and the stress range on the vertical axis::
 
 For a Walker fit, ``plot_fit`` draws the specimens at their equivalent
 stress range at R = -1 together with the R = -1 curves.
+
+Releasing
+---------
+
+Releases are published to PyPI by the GitHub Actions workflow
+``.github/workflows/publish.yml`` with trusted publishing.
+
+One-time setup:
+
+1. On pypi.org, under *Your account -> Publishing -> Add a new pending
+   publisher*, enter project ``fatfit``, owner ``gunnstein``, repository
+   ``fatfit``, workflow ``publish.yml`` and environment ``pypi``. Do the
+   same on test.pypi.org with environment ``testpypi``.
+2. On GitHub, under *Settings -> Environments*, create the environments
+   ``pypi`` and ``testpypi`` (optionally requiring approval).
+
+To release, bump ``fatfit.__version__``, commit and push a matching tag::
+
+    git tag v0.5.0
+    git push origin main --tags
+
+The workflow runs the tests, builds the package, checks that the tag
+matches the version and publishes it. Run the workflow manually from the
+Actions tab to publish a trial build to TestPyPI instead.
 
 References
 ----------
