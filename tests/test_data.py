@@ -1,5 +1,6 @@
 """Tests of FatigueTestData: stress ratio and mean stress metadata."""
 import warnings
+from importlib.metadata import version
 
 import numpy as np
 import pytest
@@ -166,5 +167,7 @@ def test_e3498_datasets_are_fully_reversed():
         assert np.all(d.R == -1.)
 
 
-def test_version():
-    assert fatfit.__version__ == "0.5.0"
+def test_version_matches_metadata():
+    # Catches a stale install: the installed metadata must match the
+    # imported source
+    assert version("fatfit") == fatfit.__version__
