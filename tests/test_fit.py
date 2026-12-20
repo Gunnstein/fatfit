@@ -51,8 +51,11 @@ def test_invalid_input():
 
 # -- ASTM E739 ----------------------------------------------------------------
 def test_e739_estimates(e739_fit):
-    """E739 8.3.1.3: A = -0.24474, B = -1.45144, s = 0.1058."""
-    assert e739_fit.loc == pytest.approx(-0.24474, abs=5e-6)
+    """E739 8.3.1.3: A = -0.24474, B = -1.45144, s = 0.1058, with
+    log N = A + B log(Sa). fatfit uses the range S = 2 Sa."""
+    A = e739_fit.loc - e739_fit.params["m"] * np.log10(2.)
+    assert A == pytest.approx(-0.24474, abs=5e-6)
+    assert e739_fit.loc == pytest.approx(0.19219, abs=5e-5)
     assert -e739_fit.params["m"] == pytest.approx(-1.45144, abs=5e-6)
     assert e739_fit.std == pytest.approx(0.1058, abs=5e-5)
     assert e739_fit.dof == 7
@@ -120,7 +123,7 @@ def test_e3498_table4_aic(stainless, dist, aic):
 
 def test_runout_treatment_matters(stainless):
     """Ignoring run-outs puts the median below the run-out life."""
-    S = 0.30
+    S = 0.60    # strain range, run-outs at amplitude 0.30 %
     fits = {how: fatfit.fit_endurance_curve(stainless.treat_runouts(how))
             for how in ("censored", "ignore", "failure")}
     N50 = {k: 10 ** f.get_quantile_log_endurance(S) for k, f in fits.items()}
@@ -143,10 +146,10 @@ def test_weibull_std():
 # -- Design curves ------------------------------------------------------------
 def test_design_bounds_agree(stainless):
     fit = fatfit.fit_endurance_curve(stainless)
-    wald = fit.get_design_log_endurance([0.4], method="wald")
-    boot = fit.get_design_log_endurance([0.4], method="bootstrap",
+    wald = fit.get_design_log_endurance([0.8], method="wald")
+    boot = fit.get_design_log_endurance([0.8], method="bootstrap",
                                         n_boot=100, seed=0)
-    q95 = fit.get_quantile_log_endurance([0.4], 0.95)
+    q95 = fit.get_quantile_log_endurance([0.8], 0.95)
     assert wald[0] < q95[0] and boot[0] < q95[0]
     assert wald[0] == pytest.approx(boot[0], abs=0.05)
 
@@ -192,3 +195,45 @@ def test_known_std():
     assert fit.get_std_confidence_interval() == (0.2, 0.2)
     _, names = fit.get_covariance()
     assert names == ["m", "loc"]
+
+
+# -- R squared ----------------------------------------------------------------
+def test_rsquared_e739_equals_correlation():
+    fit = fatfit.fit_endurance_curve(fatfit.datasets.load_astm_e739_example1())
+    d = fit.data
+    r = np.corrcoef(np.log10(d.S), np.log10(d.N))[0, 1]
+    assert fit.rsquared == pytest.approx(r**2, rel=1e-6)
+    assert fit.rsquared == pytest.approx(0.9861, abs=1e-4)
+
+
+def test_rsquared_cox_snell_equals_ols_without_runouts():
+    fit = fatfit.fit_endurance_curve(fatfit.datasets.load_astm_e739_example2())
+    null = fit._null_fit()
+    r2_cs = 1 - np.exp(-2 * (fit.loglik - null.loglik) / len(fit.data))
+    assert fit.rsquared == pytest.approx(r2_cs, rel=1e-5)
+
+
+def test_rsquared_walker_equals_multiple_regression():
+    data = fatfit.datasets.load_dowling_example_10_4()
+    fit = fatfit.fit_endurance_curve(data, fatfit.WalkerModel())
+    X = np.column_stack([np.ones(len(data)), np.log10(data.S),
+                         np.log10(2. / (1. - data.R))])
+    y = np.log10(data.N)
+    res = y - X @ np.linalg.lstsq(X, y, rcond=None)[0]
+    assert fit.rsquared == pytest.approx(
+        1 - res @ res / np.sum((y - y.mean())**2), rel=1e-6)
+
+
+def test_rsquared_with_runouts(stainless):
+    fit = fatfit.fit_endurance_curve(stainless)
+    assert 0. < fit.rsquared < 1.
+    assert fit.rsquared == pytest.approx(0.9418, abs=1e-4)
+    weibull = fatfit.fit_endurance_curve(stainless, dist=stats.gumbel_l)
+    assert 0. < weibull.rsquared < 1.
+
+
+def test_rsquared_fixed_slope():
+    fit = fatfit.fit_endurance_curve(
+        fatfit.datasets.load_astm_e739_example1(), fatfit.LinearModel(m=3.))
+    assert fit.rsquared < fatfit.fit_endurance_curve(
+        fatfit.datasets.load_astm_e739_example1()).rsquared

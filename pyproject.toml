@@ -25,7 +25,8 @@ dependencies = [
 dynamic = ["version"]
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "matplotlib"]
+plot = ["matplotlib"]
 
 [project.urls]
 repository = "https://github.com/gunnstein/fatfit"

@@ -46,42 +46,52 @@ def tolerance_factor(n_eff, dof, p_survival=0.95, confidence=0.75):
 
 
 # -- Design limits (lower confidence bounds on a quantile of log10 N) -------
-def exact_limit(fit, x, p_survival, confidence):
-    """Exact tolerance limit, normal distribution without run-outs."""
-    xi = np.log10(fit.data.S_uncensored)
-    n = xi.size
-    if "m" not in fit.model.fixed:
-        Sxx = np.sum((xi - xi.mean()) ** 2)
-        n_eff = 1. / (1. / n + (x - xi.mean()) ** 2 / Sxx)
-    else:
-        n_eff = n * np.ones_like(x)
+def exact_limit(fit, x, cov, p_survival, confidence):
+    """Exact tolerance limit, normal distribution without run-outs.
+
+    For a model that is linear in its free parameters with design matrix X
+    (from `model.design_matrix`), the effective sample size at a point with
+    design row x0 is n_eff = 1 / (x0' (X'X)^-1 x0), and dof = n - p.
+    For the linear model with free slope this is
+    1 / (1/n + (x - xbar)**2 / Sxx).
+    """
+    model, d = fit.model, fit.data
+    n = fit.n_failures
+    data_cov = {k: v[:n] for k, v in model.get_covariates(d).items()}
+    X = model.design_matrix(np.log10(d.S_uncensored), fit.params, **data_cov)
+    X0 = model.design_matrix(x, fit.params, **cov)
+    XtX_inv = np.linalg.inv(X.T @ X)
+    n_eff = 1. / np.einsum("ij,jk,ik->i", X0, XtX_inv, X0)
     k = tolerance_factor(n_eff, fit.dof, p_survival, confidence)
-    return fit.get_quantile_log_endurance(10 ** x, 0.5) - k * fit.std
+    q50 = model.shape(x, fit.params, **cov) + fit.loc
+    return q50 - k * fit.std
 
 
-def wald_limit(fit, x, p_survival, confidence):
+def wald_limit(fit, x, cov, p_survival, confidence):
     """Wald bound from the delta method on the observed information."""
-    cov, names = fit.get_covariance()
+    covariance, names = fit.get_covariance()
     theta = fit._theta(names)
-    q0 = fit._quantile_at(x, theta, names, p_survival)[0]
+    q0 = fit._quantile_at(x, theta, names, p_survival, cov)[0]
     G = np.zeros((x.size, theta.size))
     for j in range(theta.size):
         h = 1e-6 * max(1., abs(theta[j]))
         th = theta.copy()
         th[j] += h
-        G[:, j] = (fit._quantile_at(x, th, names, p_survival)[0] - q0) / h
-    sd = np.sqrt(np.einsum("ij,jk,ik->i", G, cov, G))
+        G[:, j] = (fit._quantile_at(x, th, names, p_survival, cov)[0]
+                   - q0) / h
+    sd = np.sqrt(np.einsum("ij,jk,ik->i", G, covariance, G))
     return q0 - stats.norm.ppf(confidence) * sd
 
 
-def bootstrap_limit(fit, x, p_survival, confidence, n_boot=200, seed=None):
+def bootstrap_limit(fit, x, cov, p_survival, confidence, n_boot=200,
+                    seed=None):
     """Parametric bootstrap bound.
 
-    Simulates `n_boot` test series at the tested stress ranges from the
-    fitted model, censored at the run-out limit of each specimen (failed
-    specimens at the largest run-out limit), refits each with the same
-    model, distribution and fixed parameters, and returns the lower
-    `confidence` quantile of the estimated `p_survival` quantile.
+    Simulates `n_boot` test series at the tested stress ranges (and stress
+    ratios) from the fitted model, censored at the run-out limit of each
+    specimen (failed specimens at the largest run-out limit), refits each
+    with the same model, distribution and fixed parameters, and returns the
+    lower `confidence` quantile of the estimated `p_survival` quantile.
     """
     from .fit import fit_endurance_curve
     rng = np.random.default_rng(seed)
@@ -89,18 +99,22 @@ def bootstrap_limit(fit, x, p_survival, confidence, n_boot=200, seed=None):
     cap = d._right.max() if d._right.size else np.inf
     logcap = np.r_[np.full(d._uncensored.size, cap), d._right]
     S = d.S
-    mu = fit.model.shape(np.log10(S), fit.params)
+    mu = fit.model.shape(np.log10(S), fit.params,
+                         **fit.model.get_covariates(d))
     q = []
     for _ in range(n_boot):
         y = mu + fit.dist.rvs(fit.loc, fit.scale, size=S.size,
                               random_state=rng)
         ro = y >= logcap
-        sim = FatigueTestData(S, 10 ** np.where(ro, logcap, y), ro)
+        sim = FatigueTestData(S, 10 ** np.where(ro, logcap, y), ro,
+                              R=d.R)
         try:
-            f = fit_endurance_curve(sim, fit.model, fit.dist, **fit.fit_kwds)
+            f = fit_endurance_curve(sim, fit.model, fit.dist,
+                                    _quiet=True, **fit.fit_kwds)
         except (ValueError, RuntimeError):
             continue
-        q.append(f.get_quantile_log_endurance(10 ** x, p_survival))
+        q.append(f.model.shape(x, f.params, **cov)
+                 + f.dist.ppf(1. - p_survival, f.loc, f.scale))
     return np.quantile(np.array(q), 1. - confidence, axis=0)
 
 
@@ -121,7 +135,8 @@ def lr_std_interval(fit, confidence):
 
     def g(logscale):
         kwds["fscale"] = np.exp(logscale)
-        f = fit_endurance_curve(fit.data, fit.model, fit.dist, **kwds)
+        f = fit_endurance_curve(fit.data, fit.model, fit.dist,
+                                _quiet=True, **kwds)
         return 2. * (fit.loglik - f.loglik) - crit
 
     x0 = np.log(fit.scale)
