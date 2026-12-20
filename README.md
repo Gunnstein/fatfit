@@ -44,11 +44,21 @@ amplitude. Data tabulated as amplitudes must be multiplied by two.
 
 ## Installation
 
-Requires Python ≥ 3.10, numpy, scipy ≥ 1.15 and fatpack.
+Install from PyPI:
 
 ```bash
-pip install git+https://github.com/gunnstein/fatfit.git
+pip install fatfit
 ```
+
+To include matplotlib for the plotting module `fatfit.plotting`:
+
+```bash
+pip install "fatfit[plot]"
+```
+
+Requires Python ≥ 3.10, numpy, scipy ≥ 1.15 and fatpack; these are
+installed automatically. The development version can be installed from
+GitHub with `pip install git+https://github.com/gunnstein/fatfit.git`.
 
 ## Example
 
@@ -130,7 +140,7 @@ in terms of the stress range only, because of the high residual stresses.
 
 ## Plotting
 
-`fatfit.plotting` draws on matplotlib axes (`pip install fatfit[plot]`),
+`fatfit.plotting` draws on matplotlib axes (`pip install "fatfit[plot]"`),
 with N on the horizontal and the stress range on the vertical axis:
 
 ```python
@@ -171,7 +181,7 @@ One-time setup:
 To release, bump `fatfit.__version__`, commit and push a matching tag:
 
 ```bash
-git tag v0.5.0
+git tag v0.6.0
 git push origin main --tags
 ```
 

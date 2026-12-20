@@ -15,4 +15,4 @@ __all__ = ["FatigueTestData", "LinearModel", "WalkerModel",
            "EnduranceCurveFit", "MixedMeanStressWarning", "tolerance_factor",
            "datasets", "plotting"]
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
