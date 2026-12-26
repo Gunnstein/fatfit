@@ -56,7 +56,7 @@ To include matplotlib for the plotting module `fatfit.plotting`:
 pip install "fatfit[plot]"
 ```
 
-Requires Python ≥ 3.10, numpy, scipy ≥ 1.15 and fatpack; these are
+Requires Python ≥ 3.11, numpy, scipy ≥ 1.15 and fatpack; these are
 installed automatically. The development version can be installed from
 GitHub with `pip install git+https://github.com/gunnstein/fatfit.git`.
 
@@ -177,17 +177,22 @@ One-time setup:
    same on test.pypi.org with environment `testpypi`.
 2. On GitHub, under *Settings -> Environments*, create the environments
    `pypi` and `testpypi` (optionally requiring approval).
+3. Optionally, enable the repository on zenodo.org, under *GitHub* in the
+   account menu, to have Zenodo archive each GitHub release.
 
 To release, bump `fatfit.__version__`, commit and push a matching tag:
 
 ```bash
-git tag v0.6.0
-git push origin main --tags
+git tag v0.7.0
+git push origin main v0.7.0
 ```
 
-The workflow runs the tests, builds the package, checks that the tag
-matches the version and publishes it. Run the workflow manually from the
-Actions tab to publish a trial build to TestPyPI instead.
+The workflow runs the tests (`.github/workflows/tests.yml`), checks that
+the tag matches the version, builds the package and publishes it to PyPI.
+It then creates a GitHub release for the tag with the built files attached,
+which Zenodo archives if the repository is enabled there. Run the workflow
+manually from the Actions tab to publish a trial build to TestPyPI instead;
+this does not create a GitHub release.
 
 ## References
 
